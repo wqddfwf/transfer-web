@@ -1348,6 +1348,8 @@ function bindEvents() {
     $('settingsModal').hidden = true;
     stopPolling();
     prefillSetup();
+    $('tokenWrap').hidden = false;   // 已登录后从设置进来才显示更换密钥
+    $('passHint').hidden = false;
     showScreen('setup');
   };
   $('clearLocalBtn').onclick = () => {
@@ -1402,7 +1404,7 @@ function prefillSetup(blank) {
   $('connectBtn').hidden = false;
   /* 已绑定密钥：只显示验证密码一个框；未绑定：第一次多显示密钥框 */
   $('tokenWrap').hidden = !!SEALED_TOKEN;
-  $('advancedBtn').hidden = !SEALED_TOKEN;
+  $('advancedBtn').hidden = true;   // 陌生人只看到验证密码，不露更换密钥入口
   $('passHint').hidden = !!SEALED_TOKEN;
   $('setupSub').textContent = SEALED_TOKEN
     ? '输入验证密码就能进入，Windows 和 iPhone 之间传文字、图片、文件。没有密码的人进不来、也看不懂内容。'
