@@ -867,9 +867,21 @@ function renderMessage(meta) {
   };
   wrap.addEventListener('contextmenu', e => { e.preventDefault(); showActions(); });
   let pressTimer = null;
-  wrap.addEventListener('touchstart', () => { pressTimer = setTimeout(showActions, 500); }, { passive: true });
+  let suppressClick = false;
+  wrap.addEventListener('touchstart', () => {
+    pressTimer = setTimeout(() => { suppressClick = true; showActions(); }, 500);
+  }, { passive: true });
+  wrap.addEventListener('click', e => {
+    if (suppressClick && !e.target.closest('.msg-actions')) {
+      suppressClick = false;
+      e.preventDefault(); e.stopPropagation(); // 长按松手别误开图片大图
+    }
+  }, true);
   ['touchend', 'touchmove', 'touchcancel'].forEach(ev =>
-    wrap.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true }));
+    wrap.addEventListener(ev, () => {
+      clearTimeout(pressTimer);
+      if (suppressClick) setTimeout(() => { suppressClick = false; }, 400);
+    }, { passive: true }));
 
   const bubble = el('div', 'bubble');
   if (meta.kind === 'text') {
@@ -1111,6 +1123,7 @@ function tempBubble(label) {
         const b = el('button', 'chip', '重试');
         b.onclick = () => { wrap.remove(); retryFn(); };
         const acts = el('div', 'msg-actions');
+        acts.style.display = 'flex'; // 重试按钮不受右键/长按隐藏规则影响，失败时必须看得见
         acts.appendChild(b);
         wrap.querySelector('.msg-main').appendChild(acts);
       }
