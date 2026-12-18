@@ -936,11 +936,10 @@ async function copyText(text) {
 async function loadDecryptedBlob(meta) {
   if (state.blobCache.has(meta.id)) return state.blobCache.get(meta.id);
   const parts = (meta.file.parts && meta.file.parts.length) ? meta.file.parts : [meta.file.blob];
-  const plainParts = [];
-  for (const path of parts) {
+  const plainParts = await Promise.all(parts.map(async path => {
     const r = await api(path, { raw: true });
-    plainParts.push(await decryptBytes(new Uint8Array(r.buffer)));
-  }
+    return decryptBytes(new Uint8Array(r.buffer));
+  }));
   const blob = new Blob(plainParts, { type: meta.file.mime || 'application/octet-stream' });
   state.blobCache.set(meta.id, blob);
   return blob;
@@ -1164,12 +1163,21 @@ async function sendFile(file) {
   };
   const tmp = tempBubble((kind === 'image' ? '🖼 ' : '📄 ') + meta.file.name + '（' + fmtSize(file.size) + '）');
   try {
-    for (let i = 0; i < partCount; i++) {
-      const slice = file.slice(i * CHUNK, Math.min(file.size, (i + 1) * CHUNK));
-      const cipher = await encryptBytes(await slice.arrayBuffer());
-      await putFile(parts[i], cipher, 'transfer file',
-        p => tmp.setProgress(((i + p) / partCount) * 0.92));
-    }
+    const prog = new Array(partCount).fill(0);
+    let nextPart = 0;
+    const worker = async () => {
+      while (nextPart < partCount) {
+        const i = nextPart++;
+        const slice = file.slice(i * CHUNK, Math.min(file.size, (i + 1) * CHUNK));
+        const cipher = await encryptBytes(await slice.arrayBuffer());
+        await putFile(parts[i], cipher, 'transfer file', p => {
+          prog[i] = p;
+          tmp.setProgress((prog.reduce((a, b) => a + b, 0) / partCount) * 0.92);
+        });
+        prog[i] = 1;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, partCount) }, worker));
     tmp.setProgress(0.96);
     await publishMessage(meta);
     tmp.done();
