@@ -399,7 +399,7 @@
     <h3>设置</h3>
     <div class="kv"><span>数据仓库</span><span id="kvRepo">—</span></div>
     <div class="kv"><span>本机设备名</span><span id="kvDevice">—</span></div>
-    <div class="kv"><span>同步方式</span><span>约每 3 秒自动同步</span></div>
+    <div class="kv"><span>同步方式</span><span>实时同步</span></div>
     <div class="kv"><span>文件大小</span><span>不限（大文件分片）</span></div>
 
     <div class="field" style="margin-top:16px">
@@ -431,7 +431,7 @@
 const LS_SETTINGS = 'vt_settings_v1';
 const LS_KEY = 'vt_key_v1';
 const CHUNK = 32 * 1024 * 1024;              // 大文件分片大小，单个文件不再设上限
-const POLL_MS = 3000;
+const POLL_MS = 800;   // 接近实时：0.8 秒查一次（无变化走 ETag，不耗配额）
 const MAGIC = 'vambo-transfer-ok-v1';
 const CONFIG_PATH = 'transfer/config.json';
 const PRESET_OWNER = 'wqddfwf';
@@ -1038,16 +1038,19 @@ async function pollOnce(isFirst) {
     }
     const wasNearBottom = isNearBottom();
     let added = 0;
-    for (const f of fresh) {
+    const fetched = await Promise.all(fresh.map(async f => {
       try {
         const r = await api(MSG_DIR + '/' + f.id + '.json', { raw: true });
-        const payload = JSON.parse(dec.decode(r.buffer));
-        const meta = await decryptJSON(payload);
+        const meta = await decryptJSON(JSON.parse(dec.decode(r.buffer)));
         meta.id = f.id;
-        state.messages.set(f.id, { meta, sha: f.sha });
-        insertSorted(renderMessage(meta), meta.ts);
-        added++;
-      } catch (_) { /* 单条坏消息跳过，不影响其他 */ }
+        return { f, meta };
+      } catch (_) { return null; }
+    }));
+    for (const item of fetched) {
+      if (!item) continue;
+      state.messages.set(item.f.id, { meta: item.meta, sha: item.f.sha });
+      insertSorted(renderMessage(item.meta), item.meta.ts);
+      added++;
     }
     updateEmpty();
     if (isFirst || !state.firstLoadDone) { scrollToBottom(); state.firstLoadDone = true; }
@@ -1312,6 +1315,7 @@ function bindEvents() {
     if (!document.hidden && !$('app').hidden) pollOnce(false);
   });
   window.addEventListener('online', () => pollOnce(false));
+  window.addEventListener('focus', () => { if (!$('app').hidden) pollOnce(false); });
   window.addEventListener('offline', () => setStatus('warn', '当前离线，联网后自动同步'));
 
   /* 设置弹窗 */
