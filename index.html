@@ -2,13 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#ededed">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="互传">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2307c160'/%3E%3Ctext x='90' y='118' font-size='84' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E%E2%87%84%3C/text%3E%3C/svg%3E">
 <title>互传 · Windows ⇄ iPhone</title>
 <style>
@@ -283,6 +285,24 @@
     .avatar{width:34px;height:34px}
     .msg{margin-bottom:12px}
   }
+
+  /* ---------- 去掉网页特征，像软件一样 ---------- */
+  *{-webkit-touch-callout:none}
+  body{cursor:default}
+  header,#composer,.avatar,.meta,.chip,button,.card .logo,.card h2{
+    -webkit-user-select:none;user-select:none}
+  #messages{scrollbar-width:none}
+  #messages::-webkit-scrollbar{display:none;width:0;height:0}
+  img{-webkit-user-drag:none;user-drag:none}
+  a{color:inherit;text-decoration:none}
+  button{touch-action:manipulation}
+  #installHint{
+    display:flex;align-items:center;gap:8px;background:#fff8e6;color:#7a5b00;
+    font-size:13px;padding:8px 12px;border-bottom:1px solid #f0dfae;
+  }
+  #installHint b{flex:1;font-weight:500}
+  #installHint button{color:#999;font-size:16px;padding:2px 6px}
+  @media(display-mode:standalone){#installHint{display:none!important}}
 </style>
 </head>
 <body>
@@ -298,6 +318,8 @@
     <button class="icon-btn" id="refreshBtn" title="立即刷新" aria-label="立即刷新">↻</button>
     <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">···</button>
   </header>
+
+  <div id="installHint" hidden><b>点浏览器底部的分享按钮 →「添加到主屏幕」，以后像软件一样全屏打开，没有网址栏。</b><button id="installHintClose" aria-label="关闭提示">✕</button></div>
 
   <main id="messages">
     <div id="emptyState" hidden>
@@ -1216,6 +1238,8 @@ function bindEvents() {
     sendText(t);
   }
   $('sendBtn').onclick = doSendText;
+  const ihc = $('installHintClose');
+  if (ihc) ihc.onclick = () => { $('installHint').hidden = true; localStorage.setItem('vt_hint_closed', '1'); };
   input.addEventListener('focus', () => setTimeout(() => { fitViewport(); scrollToBottom(); }, 250));
   $('pasteBtn').onclick = pasteAndSend;
   $('attachBtn').onclick = () => $('fileInput').click();
@@ -1335,6 +1359,23 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', fitViewport);
 }
 window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120));
+
+/* 像软件一样：iPhone Safari 里提示添加到主屏幕；全屏打开时不显示 */
+(function appLike() {
+  const standalone = window.navigator.standalone === true ||
+    window.matchMedia('(display-mode: standalone)').matches;
+  const isiPhone = /iPhone|iPad/.test(navigator.userAgent);
+  if (isiPhone && !standalone && !localStorage.getItem('vt_hint_closed')) {
+    const hint = $('installHint');
+    if (hint) hint.hidden = false;
+  }
+  document.addEventListener('contextmenu', e => {
+    if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault();
+  });
+  document.addEventListener('dragstart', e => {
+    if (e.target.tagName === 'IMG') e.preventDefault();
+  });
+})();
 
 function prefillSetup(blank) {
   $('fToken').value = '';

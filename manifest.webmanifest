@@ -1,0 +1,17 @@
+{
+ "name": "互传",
+ "short_name": "互传",
+ "start_url": ".",
+ "scope": ".",
+ "display": "standalone",
+ "background_color": "#ededed",
+ "theme_color": "#ededed",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}
