@@ -373,7 +373,7 @@
       <button class="primary" id="copySealBtn">复制这串代码</button>
       <button class="ghost" id="sealDoneBtn">进入互传</button>
     </div>
-    <p class="sub" style="margin:14px 0 0;font-size:12.5px">单个文件上限 50MB。国内网络访问 GitHub 可能较慢，必要时开代理。</p>
+    <p class="sub" style="margin:14px 0 0;font-size:12.5px">文件大小不限，大文件会自动分片上传。国内网络访问 GitHub 可能较慢，必要时开代理。</p>
   </div>
 </div>
 
@@ -400,7 +400,7 @@
     <div class="kv"><span>数据仓库</span><span id="kvRepo">—</span></div>
     <div class="kv"><span>本机设备名</span><span id="kvDevice">—</span></div>
     <div class="kv"><span>同步方式</span><span>约每 3 秒自动同步</span></div>
-    <div class="kv"><span>文件上限</span><span>单个 50MB</span></div>
+    <div class="kv"><span>文件大小</span><span>不限（大文件分片）</span></div>
 
     <div class="field" style="margin-top:16px">
       <label for="renameInput">修改本机设备名</label>
@@ -430,7 +430,7 @@
 
 const LS_SETTINGS = 'vt_settings_v1';
 const LS_KEY = 'vt_key_v1';
-const MAX_FILE = 50 * 1024 * 1024;          // 50MB，GitHub Contents API 限制内取稳妥值
+const CHUNK = 32 * 1024 * 1024;              // 大文件分片大小，单个文件不再设上限
 const POLL_MS = 3000;
 const MAGIC = 'vambo-transfer-ok-v1';
 const CONFIG_PATH = 'transfer/config.json';
@@ -935,9 +935,13 @@ async function copyText(text) {
 
 async function loadDecryptedBlob(meta) {
   if (state.blobCache.has(meta.id)) return state.blobCache.get(meta.id);
-  const r = await api(meta.file.blob, { raw: true });
-  const plain = await decryptBytes(new Uint8Array(r.buffer));
-  const blob = new Blob([plain], { type: meta.file.mime || 'application/octet-stream' });
+  const parts = (meta.file.parts && meta.file.parts.length) ? meta.file.parts : [meta.file.blob];
+  const plainParts = [];
+  for (const path of parts) {
+    const r = await api(path, { raw: true });
+    plainParts.push(await decryptBytes(new Uint8Array(r.buffer)));
+  }
+  const blob = new Blob(plainParts, { type: meta.file.mime || 'application/octet-stream' });
   state.blobCache.set(meta.id, blob);
   return blob;
 }
@@ -977,11 +981,15 @@ async function deleteMessage(meta) {
       sha = r.json.sha;
     }
     await deleteFile(MSG_DIR + '/' + meta.id + '.json', sha);
-    if (meta.file && meta.file.blob) {
-      try {
-        const r = await api(meta.file.blob);
-        await deleteFile(meta.file.blob, r.json.sha);
-      } catch (_) { /* 文件已不在就算了 */ }
+    if (meta.file) {
+      const parts = (meta.file.parts && meta.file.parts.length) ? meta.file.parts : [meta.file.blob];
+      for (const path of parts) {
+        if (!path) continue;
+        try {
+          const r = await api(path);
+          await deleteFile(path, r.json.sha);
+        } catch (_) { /* 文件已不在就算了 */ }
+      }
     }
     removeMessageLocal(meta.id);
     toast('已删除');
@@ -1133,12 +1141,13 @@ async function sendText(text) {
 }
 
 async function sendFile(file) {
-  if (file.size > MAX_FILE) {
-    toast('「' + file.name + '」有 ' + fmtSize(file.size) + '，超过 50MB 上限（GitHub 接口限制），没发出去。', 5000);
-    return;
-  }
   const id = newId();
   const kind = (file.type || '').startsWith('image/') ? 'image' : 'file';
+  const partCount = Math.max(1, Math.ceil(file.size / CHUNK));
+  const parts = [];
+  for (let i = 0; i < partCount; i++) {
+    parts.push(BLOB_DIR + '/' + id + (partCount > 1 ? '.part' + i : '') + '.bin');
+  }
   const meta = {
     id, ts: Date.now(), kind,
     device: state.settings.device, deviceId: state.settings.deviceId,
@@ -1146,14 +1155,18 @@ async function sendFile(file) {
       name: file.name || ('粘贴的文件-' + fmtTime(Date.now())),
       mime: file.type || 'application/octet-stream',
       size: file.size,
-      blob: BLOB_DIR + '/' + id + '.bin',
+      blob: parts[0],
+      parts,
     },
   };
   const tmp = tempBubble((kind === 'image' ? '🖼 ' : '📄 ') + meta.file.name + '（' + fmtSize(file.size) + '）');
   try {
-    const buf = await file.arrayBuffer();
-    const cipher = await encryptBytes(buf);
-    await putFile(meta.file.blob, cipher, 'transfer file', p => tmp.setProgress(p * 0.92));
+    for (let i = 0; i < partCount; i++) {
+      const slice = file.slice(i * CHUNK, Math.min(file.size, (i + 1) * CHUNK));
+      const cipher = await encryptBytes(await slice.arrayBuffer());
+      await putFile(parts[i], cipher, 'transfer file',
+        p => tmp.setProgress(((i + p) / partCount) * 0.92));
+    }
     tmp.setProgress(0.96);
     await publishMessage(meta);
     tmp.done();
