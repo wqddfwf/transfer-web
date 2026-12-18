@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#ededed">
 <meta name="robots" content="noindex,nofollow">
 <title>互传 · Windows ⇄ iPhone</title>
 <style>
@@ -197,6 +197,49 @@
     transition:opacity .25s,transform .25s;max-width:92vw;text-align:center;
   }
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- 微信聊天窗口风格 ---------- */
+  body{background:#ededed}
+  #app{background:#ededed;max-width:820px}
+  header{background:#ededed;border-bottom:1px solid #d9d9d9;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+  header .logo{display:none}
+  header h1{font-size:17px;font-weight:600;color:#111}
+  #statusLine{font-size:11.5px;color:#888}
+  .icon-btn{background:none;color:#111;font-size:20px;width:36px;height:36px;border-radius:8px}
+  #settingsBtn{font-size:22px;letter-spacing:1px}
+  #messages{background:#ededed;padding:14px 12px 8px}
+  .msg{flex-direction:row;gap:9px;max-width:100%;margin:0 0 18px;align-items:flex-start}
+  .msg.mine{flex-direction:row-reverse}
+  .avatar{width:40px;height:40px;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;font-size:19px;color:#fff;background:#5b8def}
+  .msg.mine .avatar{background:#07c160}
+  .msg-main{display:flex;flex-direction:column;max-width:min(72%,560px)}
+  .msg.mine .msg-main{align-items:flex-end}
+  .msg .meta{font-size:11px;color:#9a9a9a;margin:0 2px 3px}
+  .bubble{position:relative;background:#fff;border:none;border-radius:6px;padding:10px 12px;box-shadow:none;color:#111;font-size:16px;line-height:1.45}
+  .msg.mine .bubble{background:#95ec69;border-radius:6px}
+  .msg.theirs .bubble{border-radius:6px}
+  .bubble::before{content:"";position:absolute;top:14px;width:8px;height:8px;background:inherit;transform:rotate(45deg)}
+  .msg.theirs .bubble::before{left:-4px}
+  .msg.mine .bubble::before{right:-4px}
+  .bubble:has(img.preview){padding:0;overflow:hidden;background:#fff}
+  .bubble:has(img.preview)::before{display:none}
+  .bubble img.preview{border-radius:6px;max-width:min(300px,62vw)}
+  .bubble:has(.file-card){background:#fff;min-width:min(280px,68vw)}
+  .file-ico{background:#f0f0f0;color:#666;border-radius:6px}
+  .msg-actions{display:none;margin:6px 2px 0}
+  .msg:hover .msg-actions,.msg.show-actions .msg-actions{display:flex}
+  .chip{background:#fff;border:1px solid #ddd;color:#576b95;border-radius:6px;padding:3px 12px}
+  .chip.danger{color:#fa5151}
+  #composer{background:#f7f7f7;border-top:1px solid #d9d9d9;padding:8px 10px;padding-bottom:calc(8px + env(safe-area-inset-bottom));gap:8px;align-items:flex-end}
+  #composer .round{width:36px;height:36px;background:none;color:#333;font-size:24px;border:1.5px solid #333;border-radius:50%;margin-bottom:2px}
+  #pasteBtn{font-size:17px!important}
+  #textInput{border:none;border-radius:6px;background:#fff;padding:10px 12px;min-height:40px;font-size:16px}
+  #textInput:focus{border:none}
+  #sendBtn{height:38px;border-radius:6px;background:#07c160;padding:0 16px;font-weight:500;margin-bottom:1px}
+  #sendBtn:active{background:#06ad56}
+  #newPill{background:#07c160}
+  .progress-bar{background:#07c160}
+  #emptyState{color:#999}
 </style>
 </head>
 <body>
@@ -210,7 +253,7 @@
       <div id="statusLine"><span class="dot" id="statusDot"></span><span id="statusText">连接中…</span></div>
     </div>
     <button class="icon-btn" id="refreshBtn" title="立即刷新" aria-label="立即刷新">↻</button>
-    <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">⚙</button>
+    <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">···</button>
   </header>
 
   <main id="messages">
@@ -227,7 +270,7 @@
 
   <div id="composer">
     <button class="round" id="attachBtn" title="发送文件或照片" aria-label="发送文件或照片">＋</button>
-    <textarea id="textInput" rows="1" placeholder="输入文字，发送到另一台设备…"></textarea>
+    <textarea id="textInput" rows="1" placeholder=""></textarea>
     <button class="round" id="pasteBtn" title="粘贴剪贴板内容并发送" aria-label="粘贴并发送">📋</button>
     <button id="sendBtn">发送</button>
     <input type="file" id="fileInput" multiple hidden>
@@ -738,12 +781,23 @@ function insertSorted(node, ts) {
   box.appendChild(node);
 }
 
+function avatarEl(device, mine) {
+  const a = el('div', 'avatar', /iPhone|iPad|手机/.test(device || '') ? '📱' : '💻');
+  a.title = device || '';
+  return a;
+}
 function renderMessage(meta) {
   const mine = meta.deviceId === state.settings.deviceId;
   const wrap = el('div', 'msg ' + (mine ? 'mine' : 'theirs'));
   wrap.dataset.id = meta.id;
   wrap.dataset.ts = meta.ts;
-  wrap.appendChild(el('div', 'meta', meta.device + ' · ' + fmtTime(meta.ts)));
+  wrap.appendChild(avatarEl(meta.device, mine));
+  const main = el('div', 'msg-main');
+  main.appendChild(el('div', 'meta', meta.device + ' · ' + fmtTime(meta.ts)));
+  wrap.appendChild(main);
+  wrap.addEventListener('click', e => {
+    if (!/BUTTON|IMG|A/.test(e.target.tagName)) wrap.classList.toggle('show-actions');
+  });
 
   const bubble = el('div', 'bubble');
   if (meta.kind === 'text') {
@@ -777,7 +831,7 @@ function renderMessage(meta) {
     card.appendChild(info);
     bubble.appendChild(card);
   }
-  wrap.appendChild(bubble);
+  main.appendChild(bubble);
 
   const actions = el('div', 'msg-actions');
   if (meta.kind === 'text') {
@@ -793,7 +847,7 @@ function renderMessage(meta) {
   const del = el('button', 'chip danger', '删除');
   del.onclick = () => deleteMessage(meta);
   actions.appendChild(del);
-  wrap.appendChild(actions);
+  main.appendChild(actions);
   return wrap;
 }
 
@@ -949,7 +1003,10 @@ async function pollOnce(isFirst) {
 function tempBubble(label) {
   const wrap = el('div', 'msg mine');
   wrap.dataset.ts = Date.now();
-  wrap.appendChild(el('div', 'meta', state.settings.device + ' · 发送中'));
+  wrap.appendChild(avatarEl(state.settings.device, true));
+  const main = el('div', 'msg-main');
+  main.appendChild(el('div', 'meta', state.settings.device + ' · 发送中'));
+  wrap.appendChild(main);
   const bubble = el('div', 'bubble');
   bubble.appendChild(el('div', null, label));
   const pw = el('div', 'progress-wrap');
@@ -958,7 +1015,7 @@ function tempBubble(label) {
   bubble.appendChild(pw);
   const note = el('div', 'sending-note', '加密并上传中…');
   bubble.appendChild(note);
-  wrap.appendChild(bubble);
+  main.appendChild(bubble);
   insertSorted(wrap, Number(wrap.dataset.ts));
   updateEmpty();
   scrollToBottom();
@@ -973,7 +1030,7 @@ function tempBubble(label) {
         b.onclick = () => { wrap.remove(); retryFn(); };
         const acts = el('div', 'msg-actions');
         acts.appendChild(b);
-        wrap.appendChild(acts);
+        wrap.querySelector('.msg-main').appendChild(acts);
       }
     },
     done() { wrap.remove(); },
@@ -1098,7 +1155,9 @@ function bindEvents() {
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = Math.min(input.scrollHeight, 130) + 'px';
+    $('sendBtn').style.display = input.value.trim() ? '' : 'none';
   }
+  autoGrow();
   input.addEventListener('input', autoGrow);
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !coarse) {
