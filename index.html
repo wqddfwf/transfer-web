@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="robots" content="noindex,nofollow">
+<title>互传 · Windows ⇄ iPhone</title>
+<style>
+  :root{
+    --bg:#eef4f3; --panel:#ffffff; --ink:#16302c; --muted:#6b7f7b;
+    --line:#dce8e5; --teal:#0f766e; --teal2:#14b8a6; --teal-soft:#e0f2ef;
+    --danger:#c2410c; --radius:16px;
+    --shadow:0 6px 24px rgba(15,60,55,.10);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:16px;line-height:1.5;
+  }
+  button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input,textarea{font:inherit;color:inherit}
+  [hidden]{display:none!important}
+
+  /* ---------- 主界面 ---------- */
+  #app{display:flex;flex-direction:column;height:100dvh;max-width:860px;margin:0 auto;background:var(--bg)}
+  header{
+    display:flex;align-items:center;gap:10px;padding:12px 16px;
+    padding-top:calc(12px + env(safe-area-inset-top));
+    background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;
+  }
+  header .logo{
+    width:38px;height:38px;border-radius:12px;flex:none;
+    background:linear-gradient(135deg,var(--teal2),var(--teal));
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;
+  }
+  header .titles{flex:1;min-width:0}
+  header h1{font-size:17px;margin:0;line-height:1.25}
+  #statusLine{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#cbd5d1;flex:none}
+  .dot.on{background:#22c55e}.dot.warn{background:#f59e0b}.dot.err{background:#ef4444}
+  .icon-btn{
+    width:38px;height:38px;border-radius:12px;flex:none;font-size:18px;
+    display:flex;align-items:center;justify-content:center;color:var(--teal);
+    background:var(--teal-soft);
+  }
+  .icon-btn:active{transform:scale(.96)}
+
+  #messages{flex:1;overflow-y:auto;padding:16px 14px 10px;scroll-behavior:smooth}
+  .day-sep{text-align:center;color:var(--muted);font-size:12px;margin:14px 0 8px}
+  .msg{display:flex;flex-direction:column;margin:0 0 14px;max-width:88%}
+  .msg.mine{align-self:flex-end;align-items:flex-end;margin-left:auto}
+  .msg.theirs{align-self:flex-start;align-items:flex-start}
+  .msg .meta{font-size:12px;color:var(--muted);margin:0 4px 4px}
+  .bubble{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:10px 13px;box-shadow:0 1px 4px rgba(15,60,55,.05);
+    word-break:break-word;white-space:pre-wrap;max-width:100%;
+  }
+  .msg.mine .bubble{background:var(--teal-soft);border-color:#bfe3dc;border-bottom-right-radius:6px}
+  .msg.theirs .bubble{border-bottom-left-radius:6px}
+  .bubble a{color:var(--teal)}
+  .bubble img.preview{max-width:min(320px,72vw);max-height:380px;border-radius:10px;display:block;cursor:pointer}
+  .file-card{display:flex;align-items:center;gap:11px;min-width:min(260px,68vw)}
+  .file-ico{
+    width:44px;height:44px;border-radius:11px;flex:none;background:var(--teal-soft);
+    color:var(--teal);display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;text-transform:uppercase;overflow:hidden;padding:2px;text-align:center;
+  }
+  .file-info{flex:1;min-width:0}
+  .file-name{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file-size{font-size:12.5px;color:var(--muted)}
+  .msg-actions{display:flex;gap:6px;margin:5px 4px 0}
+  .chip{
+    font-size:12.5px;color:var(--teal);background:#fff;border:1px solid var(--line);
+    padding:3px 11px;border-radius:999px;
+  }
+  .chip:active{background:var(--teal-soft)}
+  .chip.danger{color:var(--danger)}
+  .progress-wrap{height:6px;background:#d7e6e2;border-radius:99px;margin-top:8px;overflow:hidden;min-width:200px}
+  .progress-bar{height:100%;width:0;background:var(--teal2);border-radius:99px;transition:width .2s}
+  .sending-note{font-size:12.5px;color:var(--muted);margin-top:5px}
+  .failed-note{font-size:12.5px;color:var(--danger);margin-top:5px}
+
+  #emptyState{text-align:center;color:var(--muted);padding:64px 30px}
+  #emptyState .big{font-size:44px;margin-bottom:10px}
+  #emptyState p{margin:6px 0;font-size:14.5px}
+
+  #newPill{
+    position:fixed;left:50%;transform:translateX(-50%);
+    bottom:calc(96px + env(safe-area-inset-bottom));z-index:25;
+    background:var(--teal);color:#fff;padding:8px 18px;border-radius:999px;
+    box-shadow:var(--shadow);font-size:14px;
+  }
+
+  /* ---------- 输入区 ---------- */
+  #composer{
+    display:flex;align-items:flex-end;gap:8px;padding:10px 12px;
+    padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    background:rgba(255,255,255,.95);border-top:1px solid var(--line);
+  }
+  #composer .round{
+    width:44px;height:44px;border-radius:50%;flex:none;font-size:20px;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--teal-soft);color:var(--teal);
+  }
+  #composer .round:active{transform:scale(.95)}
+  #textInput{
+    flex:1;border:1px solid var(--line);border-radius:14px;padding:11px 13px;
+    resize:none;max-height:130px;outline:none;background:#fbfdfd;min-height:44px;
+  }
+  #textInput:focus{border-color:var(--teal2)}
+  #sendBtn{
+    flex:none;height:44px;padding:0 20px;border-radius:14px;
+    background:var(--teal);color:#fff;font-weight:600;
+  }
+  #sendBtn:active{background:#0b5e57}
+  #sendBtn:disabled{opacity:.45}
+
+  #dropOverlay{
+    position:fixed;inset:0;z-index:60;background:rgba(15,118,110,.16);
+    border:3px dashed var(--teal);display:flex;align-items:center;justify-content:center;
+    font-size:22px;font-weight:700;color:var(--teal);pointer-events:none;
+  }
+
+  /* ---------- 设置 / 锁定 ---------- */
+  .screen{
+    min-height:100dvh;display:flex;align-items:flex-start;justify-content:center;
+    padding:28px 16px calc(28px + env(safe-area-inset-bottom));
+  }
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:20px;
+    box-shadow:var(--shadow);width:100%;max-width:520px;padding:26px 24px;
+  }
+  .card .logo{
+    width:52px;height:52px;border-radius:16px;margin-bottom:14px;
+    background:linear-gradient(135deg,var(--teal2),var(--teal));
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;
+  }
+  .card h2{margin:0 0 6px;font-size:21px}
+  .card .sub{color:var(--muted);font-size:14px;margin:0 0 18px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13.5px;font-weight:600;margin-bottom:5px}
+  .field .hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+  .field input{
+    width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 13px;
+    outline:none;background:#fbfdfd;
+  }
+  .field input:focus{border-color:var(--teal2)}
+  .primary{
+    width:100%;height:48px;border-radius:14px;background:var(--teal);
+    color:#fff;font-weight:700;font-size:16px;margin-top:6px;
+  }
+  .primary:active{background:#0b5e57}
+  .primary:disabled{opacity:.5}
+  .ghost{
+    width:100%;height:44px;border-radius:14px;background:var(--teal-soft);
+    color:var(--teal);font-weight:600;margin-top:10px;
+  }
+  .ghost.danger{background:#fdf0e9;color:var(--danger)}
+  .form-error{
+    background:#fdf0e9;color:var(--danger);border-radius:12px;
+    padding:10px 13px;font-size:14px;margin-bottom:14px;white-space:pre-wrap;
+  }
+  .steps{background:#f4f9f8;border:1px solid var(--line);border-radius:14px;padding:13px 16px;font-size:13.5px;margin-bottom:18px}
+  .steps ol{margin:6px 0;padding-left:20px}
+  .steps li{margin:4px 0}
+  .steps a{color:var(--teal)}
+  code{background:#e7efec;border-radius:5px;padding:1px 5px;font-size:12.5px}
+
+  /* ---------- 设置弹窗 ---------- */
+  #settingsModal{
+    position:fixed;inset:0;z-index:50;background:rgba(10,35,32,.45);
+    display:flex;align-items:flex-end;justify-content:center;
+  }
+  @media(min-width:640px){#settingsModal{align-items:center}}
+  #settingsModal .sheet{
+    background:#fff;width:100%;max-width:520px;border-radius:20px 20px 0 0;
+    padding:22px 22px calc(22px + env(safe-area-inset-bottom));
+    max-height:88dvh;overflow-y:auto;
+  }
+  @media(min-width:640px){#settingsModal .sheet{border-radius:20px}}
+  #settingsModal h3{margin:0 0 4px;font-size:18px}
+  #settingsModal .note{font-size:13px;color:var(--muted);margin:10px 0}
+  .kv{display:flex;justify-content:space-between;gap:14px;font-size:14px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .kv span:first-child{color:var(--muted);flex:none}
+  .kv span:last-child{text-align:right;word-break:break-all}
+
+  #toast{
+    position:fixed;left:50%;transform:translateX(-50%) translateY(20px);
+    bottom:calc(104px + env(safe-area-inset-bottom));z-index:80;
+    background:#16302c;color:#fff;padding:11px 18px;border-radius:13px;
+    font-size:14.5px;box-shadow:var(--shadow);opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .25s;max-width:92vw;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- ======== 主界面 ======== -->
+<div id="app" hidden>
+  <header>
+    <div class="logo">⇄</div>
+    <div class="titles">
+      <h1>互传</h1>
+      <div id="statusLine"><span class="dot" id="statusDot"></span><span id="statusText">连接中…</span></div>
+    </div>
+    <button class="icon-btn" id="refreshBtn" title="立即刷新" aria-label="立即刷新">↻</button>
+    <button class="icon-btn" id="settingsBtn" title="设置" aria-label="设置">⚙</button>
+  </header>
+
+  <main id="messages">
+    <div id="emptyState" hidden>
+      <div class="big">⇄</div>
+      <p><b>还没有消息</b></p>
+      <p>在下面输入文字发送，或点 ＋ 发文件 / 照片。</p>
+      <p>Windows 上可以直接拖文件进来，或按 Ctrl+V 粘贴文字、图片、文件。</p>
+      <p>另一台设备打开同一个网址，就能实时收到。</p>
+    </div>
+  </main>
+
+  <button id="newPill" hidden>↓ 有新消息</button>
+
+  <div id="composer">
+    <button class="round" id="attachBtn" title="发送文件或照片" aria-label="发送文件或照片">＋</button>
+    <textarea id="textInput" rows="1" placeholder="输入文字，发送到另一台设备…"></textarea>
+    <button class="round" id="pasteBtn" title="粘贴剪贴板内容并发送" aria-label="粘贴并发送">📋</button>
+    <button id="sendBtn">发送</button>
+    <input type="file" id="fileInput" multiple hidden>
+  </div>
+</div>
+
+<div id="dropOverlay" hidden>松开鼠标，发送文件</div>
+
+<!-- ======== 首次设置 ======== -->
+<div class="screen" id="setupScreen" hidden>
+  <div class="card">
+    <div class="logo">⇄</div>
+    <h2>互传 · 首次设置</h2>
+    <p class="sub">Windows 和 iPhone 之间传文字、图片、文件。每台设备只需设置这一次，之后打开网页自动解锁，不用再登录。所有内容先在浏览器里加密，GitHub 上只有密文。</p>
+
+    <div class="steps">
+      <b>准备工作（只做一次）：</b>
+      <ol>
+        <li>在 GitHub 建一个<b>私有</b>仓库存数据（例如 <code>my-transfer-data</code>），创建时勾选添加 README。</li>
+        <li>创建 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained Token</a>：Repository access 只选上面那个私有仓库；Permissions 里 <b>Contents</b> 选 <b>Read and write</b>。</li>
+        <li>把下面四项填好。两台设备填<b>完全一样</b>的仓库、Token 和加密口令，设备名写不同的。</li>
+      </ol>
+    </div>
+
+    <div class="form-error" id="setupError" hidden></div>
+
+    <div class="field">
+      <label for="fOwner">GitHub 用户名</label>
+      <input id="fOwner" autocomplete="username" autocapitalize="none" placeholder="例如 vambo">
+    </div>
+    <div class="field">
+      <label for="fRepo">私有数据仓库名</label>
+      <input id="fRepo" autocapitalize="none" placeholder="例如 my-transfer-data">
+      <div class="hint">必须是私有仓库，内容加密后存在这里。</div>
+    </div>
+    <div class="field">
+      <label for="fToken">Token（fine-grained PAT）</label>
+      <input id="fToken" type="password" autocomplete="off" autocapitalize="none" placeholder="github_pat_…">
+      <div class="hint">只保存在这台设备的浏览器里，不会上传到任何地方。</div>
+    </div>
+    <div class="field">
+      <label for="fPass">加密口令</label>
+      <input id="fPass" type="password" autocomplete="new-password" placeholder="自己定一个，至少 8 位">
+      <div class="hint">用来加密全部内容。第一台设备定下后，第二台必须填一样的。忘了口令，历史内容无法恢复，请记好。</div>
+    </div>
+    <div class="field">
+      <label for="fDevice">这台设备的名字</label>
+      <input id="fDevice" placeholder="例如 我的电脑 / 我的 iPhone">
+    </div>
+
+    <button class="primary" id="connectBtn">连接并开始使用</button>
+    <p class="sub" style="margin:14px 0 0;font-size:12.5px">单个文件上限 50MB（GitHub 接口限制）。国内网络访问 GitHub 可能较慢，必要时开代理。</p>
+  </div>
+</div>
+
+<!-- ======== 锁定 ======== -->
+<div class="screen" id="lockScreen" hidden>
+  <div class="card">
+    <div class="logo">🔒</div>
+    <h2>已锁定</h2>
+    <p class="sub">输入加密口令解锁这台设备。解锁后会重新记住，下次打开不用再输。</p>
+    <div class="form-error" id="lockError" hidden></div>
+    <div class="field">
+      <label for="lockPass">加密口令</label>
+      <input id="lockPass" type="password" autocomplete="current-password" placeholder="加密口令">
+    </div>
+    <button class="primary" id="unlockBtn">解锁</button>
+    <button class="ghost" id="lockChangeBtn">更换仓库 / Token 设置</button>
+  </div>
+</div>
+
+<!-- ======== 设置弹窗 ======== -->
+<div id="settingsModal" hidden>
+  <div class="sheet">
+    <h3>设置</h3>
+    <div class="kv"><span>数据仓库</span><span id="kvRepo">—</span></div>
+    <div class="kv"><span>本机设备名</span><span id="kvDevice">—</span></div>
+    <div class="kv"><span>同步方式</span><span>约每 3 秒自动同步</span></div>
+    <div class="kv"><span>文件上限</span><span>单个 50MB</span></div>
+
+    <div class="field" style="margin-top:16px">
+      <label for="renameInput">修改本机设备名</label>
+      <input id="renameInput" placeholder="例如 办公室电脑">
+    </div>
+    <button class="ghost" id="renameBtn">保存设备名</button>
+    <button class="ghost" id="lockNowBtn">立即锁定（下次打开要输口令）</button>
+    <button class="ghost" id="changeSettingsBtn">更换仓库 / Token / 口令</button>
+    <button class="ghost danger" id="clearLocalBtn">清除本机全部设置并退出</button>
+
+    <p class="note">说明：Token 和加密密钥只存在这台设备的浏览器里。删除消息会删掉仓库里的当前文件，但 Git 历史里仍保留着当时的<b>密文</b>（没有口令解不开）。Token 到期后，在 GitHub 重新生成一个，再用上面的「更换设置」填入即可，历史内容不受影响。</p>
+    <button class="primary" id="closeSettingsBtn">关闭</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ============================================================
+   互传：GitHub Pages 静态页 + 私有仓库密文存储
+   - 页面代码公开，无任何用户数据
+   - 数据经浏览器 AES-GCM 加密后，通过 GitHub REST API
+     存入用户自己的私有仓库；GitHub 上只有密文
+   - Token 与派生密钥只存本机 localStorage，永不上传
+   ============================================================ */
+
+const LS_SETTINGS = 'vt_settings_v1';
+const LS_KEY = 'vt_key_v1';
+const MAX_FILE = 50 * 1024 * 1024;          // 50MB，GitHub Contents API 限制内取稳妥值
+const POLL_MS = 3000;
+const MAGIC = 'vambo-transfer-ok-v1';
+const CONFIG_PATH = 'transfer/config.json';
+const MSG_DIR = 'transfer/messages';
+const BLOB_DIR = 'transfer/blobs';
+
+const $ = id => document.getElementById(id);
+const state = {
+  settings: null,      // {owner, repo, branch, token, device, deviceId}
+  key: null,           // CryptoKey
+  messages: new Map(), // id -> {meta, sha}
+  blobCache: new Map(),// id -> Blob（已解密）
+  urlCache: new Map(), // id -> objectURL
+  listEtag: null,
+  pollTimer: null,
+  polling: false,
+  rateLimitedUntil: 0,
+  firstLoadDone: false,
+};
+
+/* ---------------- 基础工具 ---------------- */
+function toast(text, ms) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), ms || 2600);
+}
+function fmtSize(n) {
+  if (n == null) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
+}
+function fmtTime(ts) {
+  const d = new Date(ts), now = new Date();
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (d.toDateString() === now.toDateString()) return hm;
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+}
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '');
+  const a = new Uint8Array(16); crypto.getRandomValues(a);
+  return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+}
+function detectDevice() {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return '我的 iPhone';
+  if (/iPad/.test(ua)) return '我的 iPad';
+  if (/Windows/.test(ua)) return '我的电脑';
+  if (/Macintosh/.test(ua)) return '我的 Mac';
+  if (/Android/.test(ua)) return '我的手机';
+  return '我的设备';
+}
+function bytesToB64(bytes) {
+  let s = '';
+  const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+  }
+  return btoa(s);
+}
+function b64ToBytes(b64) {
+  const s = atob(b64.replace(/\s/g, ''));
+  const a = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+  return a;
+}
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+/* ---------------- 加密（WebCrypto） ---------------- */
+async function deriveKey(passphrase, saltBytes) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: saltBytes, iterations: 210000, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+}
+async function exportKeyB64(key) {
+  return bytesToB64(new Uint8Array(await crypto.subtle.exportKey('raw', key)));
+}
+async function importKeyB64(b64) {
+  return crypto.subtle.importKey('raw', b64ToBytes(b64), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+}
+async function encryptJSON(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, state.key, enc.encode(JSON.stringify(obj)));
+  return { v: 1, iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(ct)) };
+}
+async function decryptJSON(payload, key) {
+  const pt = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: b64ToBytes(payload.iv) }, key || state.key, b64ToBytes(payload.data));
+  return JSON.parse(dec.decode(pt));
+}
+/* 文件密文格式：12 字节 IV + AES-GCM 密文（二进制文件存仓库） */
+async function encryptBytes(buf) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, state.key, buf));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv, 0); out.set(ct, 12);
+  return out;
+}
+async function decryptBytes(bytes) {
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, state.key, bytes.subarray(12));
+}
+
+/* ---------------- GitHub API ---------------- */
+class ApiError extends Error {
+  constructor(status, message, headers) { super(message); this.status = status; this.headers = headers; }
+}
+function friendlyError(e) {
+  if (e instanceof ApiError) {
+    if (e.status === 401) return 'Token 无效或已过期，请检查 Token 是否填对、是否已到期。';
+    if (e.status === 403) {
+      const remain = e.headers && e.headers.get('x-ratelimit-remaining');
+      if (remain === '0') return 'GitHub 接口请求太频繁，暂时被限流，稍等几分钟会自动恢复。';
+      return '没有权限：请确认 Token 只选了这个私有仓库，且 Contents 权限是 Read and write。';
+    }
+    if (e.status === 404) return '找不到仓库或文件：请检查 GitHub 用户名、仓库名是否填对，以及 Token 是否选中了这个仓库。';
+    if (e.status === 409 || e.status === 422) return '和另一台设备同时操作冲突了，请稍后重试。';
+    if (e.status >= 500) return 'GitHub 服务器暂时出错（' + e.status + '），稍后重试。';
+    return '请求失败（' + e.status + '）：' + e.message;
+  }
+  if (e && e.name === 'TypeError') return '网络不通：连不上 GitHub。国内网络可能需要开代理，或检查网络后重试。';
+  return (e && e.message) || '未知错误';
+}
+function apiUrl(path) {
+  const s = state.settings;
+  const p = path.split('/').map(encodeURIComponent).join('/');
+  return 'https://api.github.com/repos/' + encodeURIComponent(s.owner) + '/' +
+         encodeURIComponent(s.repo) + '/contents/' + p;
+}
+function authHeaders(extra) {
+  return Object.assign({
+    'Authorization': 'Bearer ' + state.settings.token,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  }, extra || {});
+}
+/* 通用请求。opts: {method, body, raw, etag} 返回 {status, json, buffer, headers}，304 不抛错 */
+async function api(path, opts) {
+  opts = opts || {};
+  let url = apiUrl(path);
+  if ((opts.method || 'GET') === 'GET' && state.settings.branch) {
+    url += '?ref=' + encodeURIComponent(state.settings.branch);
+  }
+  const headers = authHeaders(opts.raw ? { 'Accept': 'application/vnd.github.raw+json' } : null);
+  if (opts.etag) headers['If-None-Match'] = opts.etag;
+  let resp;
+  try {
+    resp = await fetch(url, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+  } catch (e) { throw e; }
+  if (resp.status === 304) return { status: 304, headers: resp.headers };
+  if (!resp.ok) {
+    let msg = '';
+    try { msg = (await resp.json()).message || ''; } catch (_) {}
+    throw new ApiError(resp.status, msg, resp.headers);
+  }
+  if (opts.raw) return { status: resp.status, buffer: await resp.arrayBuffer(), headers: resp.headers };
+  return { status: resp.status, json: await resp.json(), headers: resp.headers };
+}
+/* 带上传进度的 PUT（大文件用 XHR） */
+function apiPutWithProgress(path, bodyObj, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', apiUrl(path));
+    const h = authHeaders();
+    Object.keys(h).forEach(k => xhr.setRequestHeader(k, h[k]));
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { resolve(JSON.parse(xhr.responseText)); } catch (_) { resolve({}); }
+      } else {
+        let msg = '';
+        try { msg = JSON.parse(xhr.responseText).message || ''; } catch (_) {}
+        const hdrs = { get: n => xhr.getResponseHeader(n) };
+        reject(new ApiError(xhr.status, msg, hdrs));
+      }
+    };
+    xhr.onerror = () => reject(new TypeError('network'));
+    xhr.send(JSON.stringify(bodyObj));
+  });
+}
+async function putFile(path, bytes, message, onProgress) {
+  const body = {
+    message: message || 'transfer update',
+    content: bytesToB64(bytes),
+    branch: state.settings.branch,
+  };
+  if (onProgress) return apiPutWithProgress(path, body, onProgress);
+  const r = await api(path, { method: 'PUT', body });
+  return r.json;
+}
+async function deleteFile(path, sha) {
+  await api(path, {
+    method: 'DELETE',
+    body: { message: 'transfer delete', sha, branch: state.settings.branch },
+  });
+}
+
+/* ---------------- 配置与解锁 ---------------- */
+function saveSettings() { localStorage.setItem(LS_SETTINGS, JSON.stringify(state.settings)); }
+function loadSettings() {
+  try { return JSON.parse(localStorage.getItem(LS_SETTINGS) || 'null'); } catch (_) { return null; }
+}
+async function fetchConfig() {
+  try {
+    const r = await api(CONFIG_PATH, { raw: true });
+    return JSON.parse(dec.decode(r.buffer));
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+async function verifyPassphrase(passphrase, config) {
+  const key = await deriveKey(passphrase, b64ToBytes(config.salt));
+  const saved = state.key;
+  state.key = key;
+  try {
+    const v = await decryptJSON(config.verifier, key);
+    if (v.magic !== MAGIC) throw new Error('bad');
+    return key;
+  } catch (_) {
+    state.key = saved;
+    throw new Error('加密口令不对：请确认和第一台设备设置的口令完全一致（注意大小写和空格）。');
+  }
+}
+function showScreen(name) {
+  $('app').hidden = name !== 'app';
+  $('setupScreen').hidden = name !== 'setup';
+  $('lockScreen').hidden = name !== 'lock';
+}
+function setStatus(kind, text) {
+  $('statusDot').className = 'dot' + (kind ? ' ' + kind : '');
+  $('statusText').textContent = text;
+}
+
+async function handleConnect() {
+  const owner = $('fOwner').value.trim();
+  const repo = $('fRepo').value.trim();
+  const token = $('fToken').value.trim();
+  const pass = $('fPass').value;
+  const device = $('fDevice').value.trim() || detectDevice();
+  const errBox = $('setupError');
+  errBox.hidden = true;
+  const fail = m => { errBox.textContent = m; errBox.hidden = false; };
+
+  if (!owner || !repo) return fail('请填写 GitHub 用户名和私有数据仓库名。');
+  if (!token) return fail('请填写 Token。没有的话，按上面准备工作第 2 步创建一个。');
+  if (pass.length < 8) return fail('加密口令至少 8 位，建议用一句自己记得住的话。');
+
+  const btn = $('connectBtn');
+  btn.disabled = true; btn.textContent = '正在连接…';
+  try {
+    const prev = loadSettings();
+    state.settings = {
+      owner, repo, token, device, branch: 'main',
+      deviceId: (prev && prev.deviceId) || newId(),
+    };
+    /* 校验仓库并拿到默认分支 */
+    let repoInfo;
+    try {
+      const resp = await fetch(
+        'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo),
+        { headers: authHeaders() });
+      if (!resp.ok) throw new ApiError(resp.status, '', resp.headers);
+      repoInfo = await resp.json();
+    } catch (e) { throw new Error(friendlyError(e)); }
+    state.settings.branch = repoInfo.default_branch || 'main';
+    if (!repoInfo.private) {
+      const ok = confirm('注意：这个仓库是公开的！\n\n内容虽然加密了，但密文会被所有人看到。强烈建议改用私有仓库。\n\n仍要继续用这个公开仓库吗？');
+      if (!ok) { btn.disabled = false; btn.textContent = '连接并开始使用'; return; }
+    }
+
+    let config = await fetchConfig();
+    if (!config) {
+      const ok = confirm('这个仓库里还没有加密配置，将用你刚填的口令新建。\n\n如果是第二台设备，说明仓库或口令可能填错了（正常应能读到第一台建好的配置），请先取消检查。\n\n确定新建吗？');
+      if (!ok) { btn.disabled = false; btn.textContent = '连接并开始使用'; return; }
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      state.key = await deriveKey(pass, salt);
+      const verifier = await encryptJSON({ magic: MAGIC });
+      config = { v: 1, salt: bytesToB64(salt), verifier, createdAt: Date.now() };
+      try {
+        await putFile(CONFIG_PATH, enc.encode(JSON.stringify(config)), 'transfer init');
+      } catch (e) {
+        if (e instanceof ApiError && (e.status === 409 || e.status === 422)) {
+          config = await fetchConfig();               // 另一台刚建好，改为验证
+          state.key = await verifyPassphrase(pass, config);
+        } else throw e;
+      }
+    } else {
+      state.key = await verifyPassphrase(pass, config);
+    }
+
+    saveSettings();
+    localStorage.setItem(LS_KEY, await exportKeyB64(state.key));
+    enterApp();
+    toast('设置完成，以后打开自动解锁');
+  } catch (e) {
+    fail(friendlyError(e));
+  } finally {
+    btn.disabled = false; btn.textContent = '连接并开始使用';
+  }
+}
+
+async function handleUnlock() {
+  const pass = $('lockPass').value;
+  const errBox = $('lockError');
+  errBox.hidden = true;
+  if (!pass) { errBox.textContent = '请输入加密口令。'; errBox.hidden = false; return; }
+  const btn = $('unlockBtn');
+  btn.disabled = true; btn.textContent = '解锁中…';
+  try {
+    const config = await fetchConfig();
+    if (!config) throw new Error('仓库里找不到加密配置，可能仓库被改动过。请用「更换设置」重新连接。');
+    state.key = await verifyPassphrase(pass, config);
+    localStorage.setItem(LS_KEY, await exportKeyB64(state.key));
+    $('lockPass').value = '';
+    enterApp();
+  } catch (e) {
+    errBox.textContent = friendlyError(e);
+    errBox.hidden = false;
+  } finally {
+    btn.disabled = false; btn.textContent = '解锁';
+  }
+}
+
+function enterApp() {
+  /* 清掉上一个仓库/锁定前的残留，避免串数据 */
+  state.messages.clear();
+  state.blobCache.clear();
+  state.urlCache.forEach(u => URL.revokeObjectURL(u));
+  state.urlCache.clear();
+  state.listEtag = null;
+  document.querySelectorAll('#messages .msg').forEach(n => n.remove());
+  showScreen('app');
+  setStatus('', '同步中…');
+  $('kvRepo').textContent = state.settings.owner + '/' + state.settings.repo;
+  $('kvDevice').textContent = state.settings.device;
+  $('renameInput').value = state.settings.device;
+  state.firstLoadDone = false;
+  pollOnce(true);
+  startPolling();
+}
+function startPolling() {
+  stopPolling();
+  state.pollTimer = setInterval(() => {
+    if (!document.hidden) pollOnce(false);
+  }, POLL_MS);
+}
+function stopPolling() { if (state.pollTimer) clearInterval(state.pollTimer); state.pollTimer = null; }
+
+/* ---------------- 消息渲染（全部 textContent，防 XSS） ---------------- */
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function isNearBottom() {
+  const m = $('messages');
+  return m.scrollHeight - m.scrollTop - m.clientHeight < 160;
+}
+function scrollToBottom() {
+  const m = $('messages');
+  m.scrollTop = m.scrollHeight;
+  $('newPill').hidden = true;
+}
+function updateEmpty() {
+  $('emptyState').hidden = state.messages.size > 0 ||
+    !!document.querySelector('#messages .msg');
+}
+function insertSorted(node, ts) {
+  const box = $('messages');
+  const kids = box.querySelectorAll('.msg[data-ts]');
+  for (const k of kids) {
+    if (Number(k.dataset.ts) > ts) { box.insertBefore(node, k); return; }
+  }
+  box.appendChild(node);
+}
+
+function renderMessage(meta) {
+  const mine = meta.deviceId === state.settings.deviceId;
+  const wrap = el('div', 'msg ' + (mine ? 'mine' : 'theirs'));
+  wrap.dataset.id = meta.id;
+  wrap.dataset.ts = meta.ts;
+  wrap.appendChild(el('div', 'meta', meta.device + ' · ' + fmtTime(meta.ts)));
+
+  const bubble = el('div', 'bubble');
+  if (meta.kind === 'text') {
+    bubble.appendChild(el('span', null, meta.text));
+  } else if (meta.kind === 'image') {
+    const holder = el('div', null, '图片加载中…');
+    holder.style.color = 'var(--muted)';
+    bubble.appendChild(holder);
+    loadDecryptedBlob(meta).then(blob => {
+      const url = URL.createObjectURL(blob);
+      state.urlCache.set(meta.id, url);
+      const img = document.createElement('img');
+      img.className = 'preview';
+      img.alt = meta.file.name;
+      img.src = url;
+      img.title = '点击查看大图';
+      img.onclick = () => window.open(url, '_blank');
+      holder.replaceWith(img);
+      if (isNearBottom()) scrollToBottom();
+    }).catch(() => { holder.textContent = '图片加载失败，点下面「下载」试试'; });
+    const cap = el('div', 'file-size', meta.file.name + ' · ' + fmtSize(meta.file.size));
+    cap.style.marginTop = '6px';
+    bubble.appendChild(cap);
+  } else {
+    const card = el('div', 'file-card');
+    const ext = (meta.file.name.split('.').pop() || '文件').slice(0, 5);
+    card.appendChild(el('div', 'file-ico', ext));
+    const info = el('div', 'file-info');
+    info.appendChild(el('div', 'file-name', meta.file.name));
+    info.appendChild(el('div', 'file-size', fmtSize(meta.file.size)));
+    card.appendChild(info);
+    bubble.appendChild(card);
+  }
+  wrap.appendChild(bubble);
+
+  const actions = el('div', 'msg-actions');
+  if (meta.kind === 'text') {
+    const b = el('button', 'chip', '复制');
+    b.onclick = () => copyText(meta.text);
+    actions.appendChild(b);
+  }
+  if (meta.kind !== 'text') {
+    const b = el('button', 'chip', '下载');
+    b.onclick = () => downloadFile(meta, b);
+    actions.appendChild(b);
+  }
+  const del = el('button', 'chip danger', '删除');
+  del.onclick = () => deleteMessage(meta);
+  actions.appendChild(del);
+  wrap.appendChild(actions);
+  return wrap;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制，去粘贴吧');
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('已复制，去粘贴吧'); }
+    catch (e) { toast('复制失败，请长按文字手动复制'); }
+    ta.remove();
+  }
+}
+
+async function loadDecryptedBlob(meta) {
+  if (state.blobCache.has(meta.id)) return state.blobCache.get(meta.id);
+  const r = await api(meta.file.blob, { raw: true });
+  const plain = await decryptBytes(new Uint8Array(r.buffer));
+  const blob = new Blob([plain], { type: meta.file.mime || 'application/octet-stream' });
+  state.blobCache.set(meta.id, blob);
+  return blob;
+}
+
+async function downloadFile(meta, btn) {
+  const old = btn ? btn.textContent : '';
+  if (btn) { btn.textContent = '下载中…'; btn.disabled = true; }
+  try {
+    const blob = await loadDecryptedBlob(meta);
+    const file = new File([blob], meta.file.name, { type: meta.file.mime || blob.type });
+    /* iPhone：优先系统分享，可存到「文件」或发给其他 App */
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = meta.file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast('已开始下载');
+  } catch (e) {
+    toast('下载失败：' + friendlyError(e), 4200);
+  } finally {
+    if (btn) { btn.textContent = old; btn.disabled = false; }
+  }
+}
+
+async function deleteMessage(meta) {
+  const ok = confirm('删除这条消息？\n\n另一台设备也会同步消失。注意：Git 历史里仍保留当时的密文，没有口令解不开。');
+  if (!ok) return;
+  try {
+    const rec = state.messages.get(meta.id);
+    let sha = rec && rec.sha;
+    if (!sha) {
+      const r = await api(MSG_DIR + '/' + meta.id + '.json');
+      sha = r.json.sha;
+    }
+    await deleteFile(MSG_DIR + '/' + meta.id + '.json', sha);
+    if (meta.file && meta.file.blob) {
+      try {
+        const r = await api(meta.file.blob);
+        await deleteFile(meta.file.blob, r.json.sha);
+      } catch (_) { /* 文件已不在就算了 */ }
+    }
+    removeMessageLocal(meta.id);
+    toast('已删除');
+  } catch (e) {
+    toast('删除失败：' + friendlyError(e), 4200);
+  }
+}
+function removeMessageLocal(id) {
+  state.messages.delete(id);
+  state.blobCache.delete(id);
+  if (state.urlCache.has(id)) { URL.revokeObjectURL(state.urlCache.get(id)); state.urlCache.delete(id); }
+  const node = document.querySelector('.msg[data-id="' + id + '"]');
+  if (node) node.remove();
+  updateEmpty();
+}
+
+/* ---------------- 同步轮询 ---------------- */
+async function pollOnce(isFirst) {
+  if (state.polling || !state.key) return;
+  if (Date.now() < state.rateLimitedUntil) return;
+  state.polling = true;
+  try {
+    let list;
+    try {
+      const r = await api(MSG_DIR, { etag: state.listEtag });
+      if (r.status === 304) { setStatus('on', '已同步 · ' + state.settings.device); return; }
+      state.listEtag = r.headers.get('etag');
+      list = Array.isArray(r.json) ? r.json : [];
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) list = [];
+      else throw e;
+    }
+    const remoteIds = new Set();
+    const fresh = [];
+    for (const item of list) {
+      if (!item.name.endsWith('.json')) continue;
+      const id = item.name.slice(0, -5);
+      remoteIds.add(id);
+      const known = state.messages.get(id);
+      if (!known) fresh.push({ id, sha: item.sha });
+      else known.sha = item.sha;
+    }
+    /* 另一台删掉的，这里也删 */
+    for (const id of Array.from(state.messages.keys())) {
+      if (!remoteIds.has(id)) removeMessageLocal(id);
+    }
+    const wasNearBottom = isNearBottom();
+    let added = 0;
+    for (const f of fresh) {
+      try {
+        const r = await api(MSG_DIR + '/' + f.id + '.json', { raw: true });
+        const payload = JSON.parse(dec.decode(r.buffer));
+        const meta = await decryptJSON(payload);
+        meta.id = f.id;
+        state.messages.set(f.id, { meta, sha: f.sha });
+        insertSorted(renderMessage(meta), meta.ts);
+        added++;
+      } catch (_) { /* 单条坏消息跳过，不影响其他 */ }
+    }
+    updateEmpty();
+    if (isFirst || !state.firstLoadDone) { scrollToBottom(); state.firstLoadDone = true; }
+    else if (added > 0) {
+      if (wasNearBottom) scrollToBottom();
+      else $('newPill').hidden = false;
+    }
+    setStatus('on', '已同步 · ' + state.settings.device);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403 &&
+        e.headers && e.headers.get('x-ratelimit-remaining') === '0') {
+      const reset = Number(e.headers.get('x-ratelimit-reset') || 0) * 1000;
+      state.rateLimitedUntil = reset > Date.now() ? reset : Date.now() + 5 * 60 * 1000;
+      const mins = Math.max(1, Math.round((state.rateLimitedUntil - Date.now()) / 60000));
+      setStatus('warn', 'GitHub 限流中，约 ' + mins + ' 分钟后自动恢复');
+    } else if (e instanceof ApiError && e.status === 401) {
+      setStatus('err', 'Token 已失效，点右上角 ⚙ 更换');
+    } else {
+      setStatus('warn', '同步失败，自动重试中（多半是网络）');
+    }
+  } finally {
+    state.polling = false;
+  }
+}
+
+/* ---------------- 发送 ---------------- */
+function tempBubble(label) {
+  const wrap = el('div', 'msg mine');
+  wrap.dataset.ts = Date.now();
+  wrap.appendChild(el('div', 'meta', state.settings.device + ' · 发送中'));
+  const bubble = el('div', 'bubble');
+  bubble.appendChild(el('div', null, label));
+  const pw = el('div', 'progress-wrap');
+  const bar = el('div', 'progress-bar');
+  pw.appendChild(bar);
+  bubble.appendChild(pw);
+  const note = el('div', 'sending-note', '加密并上传中…');
+  bubble.appendChild(note);
+  wrap.appendChild(bubble);
+  insertSorted(wrap, Number(wrap.dataset.ts));
+  updateEmpty();
+  scrollToBottom();
+  return {
+    setProgress(p) { bar.style.width = Math.round(p * 100) + '%'; note.textContent = '上传中 ' + Math.round(p * 100) + '%'; },
+    fail(msg, retryFn) {
+      pw.remove();
+      note.className = 'failed-note';
+      note.textContent = '发送失败：' + msg;
+      if (retryFn) {
+        const b = el('button', 'chip', '重试');
+        b.onclick = () => { wrap.remove(); retryFn(); };
+        const acts = el('div', 'msg-actions');
+        acts.appendChild(b);
+        wrap.appendChild(acts);
+      }
+    },
+    done() { wrap.remove(); },
+  };
+}
+
+async function publishMessage(meta) {
+  const payload = await encryptJSON(meta);
+  const r = await putFile(MSG_DIR + '/' + meta.id + '.json',
+    enc.encode(JSON.stringify(payload)), 'transfer message');
+  const sha = r && r.content && r.content.sha;
+  state.messages.set(meta.id, { meta, sha });
+  state.listEtag = null; // 下次轮询强制刷新列表
+  insertSorted(renderMessage(meta), meta.ts);
+  updateEmpty();
+  scrollToBottom();
+}
+
+async function sendText(text) {
+  text = (text || '').trim();
+  if (!text) return;
+  const meta = {
+    id: newId(), ts: Date.now(), kind: 'text', text,
+    device: state.settings.device, deviceId: state.settings.deviceId,
+  };
+  const tmp = tempBubble(text.length > 60 ? text.slice(0, 60) + '…' : text);
+  try {
+    tmp.setProgress(0.5);
+    await publishMessage(meta);
+    tmp.done();
+  } catch (e) {
+    tmp.fail(friendlyError(e), () => sendText(text));
+  }
+}
+
+async function sendFile(file) {
+  if (file.size > MAX_FILE) {
+    toast('「' + file.name + '」有 ' + fmtSize(file.size) + '，超过 50MB 上限（GitHub 接口限制），没发出去。', 5000);
+    return;
+  }
+  const id = newId();
+  const kind = (file.type || '').startsWith('image/') ? 'image' : 'file';
+  const meta = {
+    id, ts: Date.now(), kind,
+    device: state.settings.device, deviceId: state.settings.deviceId,
+    file: {
+      name: file.name || ('粘贴的文件-' + fmtTime(Date.now())),
+      mime: file.type || 'application/octet-stream',
+      size: file.size,
+      blob: BLOB_DIR + '/' + id + '.bin',
+    },
+  };
+  const tmp = tempBubble((kind === 'image' ? '🖼 ' : '📄 ') + meta.file.name + '（' + fmtSize(file.size) + '）');
+  try {
+    const buf = await file.arrayBuffer();
+    const cipher = await encryptBytes(buf);
+    await putFile(meta.file.blob, cipher, 'transfer file', p => tmp.setProgress(p * 0.92));
+    tmp.setProgress(0.96);
+    await publishMessage(meta);
+    tmp.done();
+  } catch (e) {
+    tmp.fail(friendlyError(e), () => sendFile(file));
+  }
+}
+async function sendFiles(fileList) {
+  for (const f of Array.from(fileList)) await sendFile(f);
+}
+
+/* 粘贴按钮：尽量读剪贴板（iPhone 上系统可能要求长按粘贴） */
+async function pasteAndSend() {
+  try {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      let sent = false;
+      for (const item of items) {
+        for (const type of item.types) {
+          if (type.startsWith('image/')) {
+            const blob = await item.getType(type);
+            const ext = type.split('/')[1] || 'png';
+            await sendFile(new File([blob], '粘贴的图片.' + ext, { type }));
+            sent = true;
+          }
+        }
+      }
+      if (sent) return;
+    }
+    if (navigator.clipboard && navigator.clipboard.readText) {
+      const t = await navigator.clipboard.readText();
+      if (t && t.trim()) { await sendText(t); return; }
+      toast('剪贴板是空的，先复制点东西再来');
+      return;
+    }
+    throw new Error('unsupported');
+  } catch (e) {
+    toast('浏览器不让直接读剪贴板：长按输入框选「粘贴」，或在电脑上按 Ctrl+V', 4500);
+    $('textInput').focus();
+  }
+}
+
+/* ---------------- 事件绑定 ---------------- */
+function bindEvents() {
+  $('connectBtn').onclick = handleConnect;
+  $('unlockBtn').onclick = handleUnlock;
+  $('lockPass').addEventListener('keydown', e => { if (e.key === 'Enter') handleUnlock(); });
+  $('lockChangeBtn').onclick = () => { prefillSetup(); showScreen('setup'); };
+
+  const input = $('textInput');
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  function autoGrow() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 130) + 'px';
+  }
+  input.addEventListener('input', autoGrow);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !coarse) {
+      e.preventDefault();
+      doSendText();
+    }
+  });
+  function doSendText() {
+    const t = input.value;
+    if (!t.trim()) return;
+    input.value = ''; autoGrow();
+    sendText(t);
+  }
+  $('sendBtn').onclick = doSendText;
+  $('pasteBtn').onclick = pasteAndSend;
+  $('attachBtn').onclick = () => $('fileInput').click();
+  $('fileInput').addEventListener('change', e => {
+    if (e.target.files.length) sendFiles(e.target.files);
+    e.target.value = '';
+  });
+  $('refreshBtn').onclick = () => { state.listEtag = null; pollOnce(false); toast('正在同步…'); };
+  $('newPill').onclick = scrollToBottom;
+  $('messages').addEventListener('scroll', () => { if (isNearBottom()) $('newPill').hidden = true; });
+
+  /* Ctrl+V：粘贴图片/文件直接发；不在输入框时粘贴文字也直接发 */
+  document.addEventListener('paste', e => {
+    if ($('app').hidden) return;
+    const files = [];
+    if (e.clipboardData) {
+      for (const item of e.clipboardData.items || []) {
+        if (item.kind === 'file') {
+          const f = item.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+    }
+    if (files.length) {
+      e.preventDefault();
+      sendFiles(files.map(f => f.name ? f :
+        new File([f], '粘贴的图片.png', { type: f.type || 'image/png' })));
+      return;
+    }
+    const inField = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    if (!inField && e.clipboardData) {
+      const t = e.clipboardData.getData('text');
+      if (t && t.trim()) { e.preventDefault(); sendText(t); }
+    }
+  });
+
+  /* Windows 拖拽文件 */
+  let dragDepth = 0;
+  document.addEventListener('dragenter', e => {
+    if ($('app').hidden) return;
+    e.preventDefault(); dragDepth++;
+    $('dropOverlay').hidden = false;
+  });
+  document.addEventListener('dragleave', e => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) $('dropOverlay').hidden = true;
+  });
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => {
+    e.preventDefault();
+    dragDepth = 0; $('dropOverlay').hidden = true;
+    if ($('app').hidden) return;
+    if (e.dataTransfer && e.dataTransfer.files.length) sendFiles(e.dataTransfer.files);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !$('app').hidden) pollOnce(false);
+  });
+  window.addEventListener('online', () => pollOnce(false));
+  window.addEventListener('offline', () => setStatus('warn', '当前离线，联网后自动同步'));
+
+  /* 设置弹窗 */
+  $('settingsBtn').onclick = () => {
+    $('kvRepo').textContent = state.settings.owner + '/' + state.settings.repo;
+    $('kvDevice').textContent = state.settings.device;
+    $('renameInput').value = state.settings.device;
+    $('settingsModal').hidden = false;
+  };
+  $('closeSettingsBtn').onclick = () => { $('settingsModal').hidden = true; };
+  $('settingsModal').addEventListener('click', e => {
+    if (e.target === $('settingsModal')) $('settingsModal').hidden = true;
+  });
+  $('renameBtn').onclick = () => {
+    const name = $('renameInput').value.trim();
+    if (!name) return toast('设备名不能为空');
+    state.settings.device = name;
+    saveSettings();
+    $('kvDevice').textContent = name;
+    toast('设备名已保存，之后发的消息用新名字');
+  };
+  $('lockNowBtn').onclick = () => {
+    localStorage.removeItem(LS_KEY);
+    state.key = null;
+    stopPolling();
+    $('settingsModal').hidden = true;
+    showScreen('lock');
+  };
+  $('changeSettingsBtn').onclick = () => {
+    $('settingsModal').hidden = true;
+    stopPolling();
+    prefillSetup();
+    showScreen('setup');
+  };
+  $('clearLocalBtn').onclick = () => {
+    if (!confirm('清除这台设备上的全部设置（Token、密钥、设备名）？\n\n仓库里的消息不受影响，重新设置后还能看到。')) return;
+    localStorage.removeItem(LS_SETTINGS);
+    localStorage.removeItem(LS_KEY);
+    state.settings = null; state.key = null;
+    stopPolling();
+    $('settingsModal').hidden = true;
+    prefillSetup(true);
+    showScreen('setup');
+  };
+}
+
+function prefillSetup(blank) {
+  const s = blank ? null : (state.settings || loadSettings());
+  $('fOwner').value = s ? s.owner : '';
+  $('fRepo').value = s ? s.repo : '';
+  $('fToken').value = '';
+  $('fPass').value = '';
+  $('fDevice').value = s ? s.device : detectDevice();
+  $('setupError').hidden = true;
+}
+
+/* ---------------- 启动 ---------------- */
+async function init() {
+  bindEvents();
+  if (!window.crypto || !crypto.subtle) {
+    showScreen('setup');
+    const e = $('setupError');
+    e.textContent = '这个浏览器不支持加密功能（需要 HTTPS 网址打开）。请确认是通过 https:// 打开的，并用较新的浏览器。';
+    e.hidden = false;
+    return;
+  }
+  state.settings = loadSettings();
+  const keyB64 = localStorage.getItem(LS_KEY);
+  if (state.settings && keyB64) {
+    try {
+      state.key = await importKeyB64(keyB64);
+      enterApp();               // 已认证过：直接进，无需登录
+      return;
+    } catch (_) { /* 密钥损坏，走锁定页重新输口令 */ }
+  }
+  if (state.settings) {
+    showScreen('lock');
+  } else {
+    prefillSetup(true);
+    showScreen('setup');
+  }
+}
+init();
+</script>
+</body>
+</html>
