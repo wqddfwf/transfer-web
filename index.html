@@ -234,7 +234,7 @@
   .bubble:has(.file-card){background:#fff;min-width:min(280px,68vw)}
   .file-ico{background:#f0f0f0;color:#666;border-radius:6px}
   .msg-actions{display:none;margin:6px 2px 0}
-  .msg:hover .msg-actions,.msg.show-actions .msg-actions{display:flex}
+  .msg.show-actions .msg-actions{display:flex}
   .chip{background:#fff;border:1px solid #ddd;color:#576b95;border-radius:6px;padding:3px 12px}
   .chip.danger{color:#fa5151}
   #composer{background:#f7f7f7;border-top:1px solid #d9d9d9;padding:8px 10px;padding-bottom:calc(8px + env(safe-area-inset-bottom));gap:8px;align-items:flex-end}
@@ -861,9 +861,15 @@ function renderMessage(meta) {
   const main = el('div', 'msg-main');
   main.appendChild(el('div', 'meta', meta.device + ' · ' + fmtTime(meta.ts)));
   wrap.appendChild(main);
-  wrap.addEventListener('click', e => {
-    if (!/BUTTON|IMG|A/.test(e.target.tagName)) wrap.classList.toggle('show-actions');
-  });
+  const showActions = () => {
+    document.querySelectorAll('.msg.show-actions').forEach(m => { if (m !== wrap) m.classList.remove('show-actions'); });
+    wrap.classList.add('show-actions');
+  };
+  wrap.addEventListener('contextmenu', e => { e.preventDefault(); showActions(); });
+  let pressTimer = null;
+  wrap.addEventListener('touchstart', () => { pressTimer = setTimeout(showActions, 500); }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(ev =>
+    wrap.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true }));
 
   const bubble = el('div', 'bubble');
   if (meta.kind === 'text') {
@@ -1396,6 +1402,11 @@ window.addEventListener('orientationchange', () => setTimeout(fitViewport, 120))
     const hint = $('installHint');
     if (hint) hint.hidden = false;
   }
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.msg-actions')) {
+      document.querySelectorAll('.msg.show-actions').forEach(m => m.classList.remove('show-actions'));
+    }
+  });
   document.addEventListener('contextmenu', e => {
     if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault();
   });
