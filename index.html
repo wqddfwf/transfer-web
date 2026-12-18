@@ -236,50 +236,36 @@
 
 <div id="dropOverlay" hidden>松开鼠标，发送文件</div>
 
-<!-- ======== 首次设置 ======== -->
+<!-- ======== 首次设置 / 验证进入 ======== -->
 <div class="screen" id="setupScreen" hidden>
   <div class="card">
     <div class="logo">⇄</div>
-    <h2>互传 · 首次设置</h2>
-    <p class="sub">Windows 和 iPhone 之间传文字、图片、文件。每台设备只需设置这一次，之后打开网页自动解锁，不用再登录。所有内容先在浏览器里加密，GitHub 上只有密文。</p>
-
-    <div class="steps">
-      <b>准备工作（只做一次）：</b>
-      <ol>
-        <li>在 GitHub 建一个<b>私有</b>仓库存数据（例如 <code>my-transfer-data</code>），创建时勾选添加 README。</li>
-        <li>创建 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained Token</a>：Repository access 只选上面那个私有仓库；Permissions 里 <b>Contents</b> 选 <b>Read and write</b>。</li>
-        <li>把下面四项填好。两台设备填<b>完全一样</b>的仓库、Token 和加密口令，设备名写不同的。</li>
-      </ol>
-    </div>
+    <h2>互传</h2>
+    <p class="sub" id="setupSub">输入验证密码就能进入，Windows 和 iPhone 之间传文字、图片、文件。内容先在浏览器里加密，别人没有密码进不来、也看不懂。</p>
 
     <div class="form-error" id="setupError" hidden></div>
 
-    <div class="field">
-      <label for="fOwner">GitHub 用户名</label>
-      <input id="fOwner" autocomplete="username" autocapitalize="none" placeholder="例如 vambo">
+    <div class="field" id="tokenWrap" hidden>
+      <label for="fToken">私人密钥（只填这一次）</label>
+      <input id="fToken" type="password" autocomplete="off" autocapitalize="none" placeholder="粘贴刚生成的 Token">
+      <div class="hint">填完这一次，以后所有设备都只输下面的验证密码，不用再填密钥。</div>
     </div>
     <div class="field">
-      <label for="fRepo">私有数据仓库名</label>
-      <input id="fRepo" autocapitalize="none" placeholder="例如 my-transfer-data">
-      <div class="hint">必须是私有仓库，内容加密后存在这里。</div>
-    </div>
-    <div class="field">
-      <label for="fToken">Token（fine-grained PAT）</label>
-      <input id="fToken" type="password" autocomplete="off" autocapitalize="none" placeholder="github_pat_…">
-      <div class="hint">只保存在这台设备的浏览器里，不会上传到任何地方。</div>
-    </div>
-    <div class="field">
-      <label for="fPass">加密口令</label>
-      <input id="fPass" type="password" autocomplete="new-password" placeholder="自己定一个，至少 8 位">
-      <div class="hint">用来加密全部内容。第一台设备定下后，第二台必须填一样的。忘了口令，历史内容无法恢复，请记好。</div>
-    </div>
-    <div class="field">
-      <label for="fDevice">这台设备的名字</label>
-      <input id="fDevice" placeholder="例如 我的电脑 / 我的 iPhone">
+      <label for="fPass">验证密码</label>
+      <input id="fPass" type="password" autocomplete="current-password" placeholder="输入验证密码">
+      <div class="hint" id="passHint">第一次自己定一个，至少 10 位，建议用一句记得住的话。忘了无法恢复，请记好。</div>
     </div>
 
-    <button class="primary" id="connectBtn">连接并开始使用</button>
-    <p class="sub" style="margin:14px 0 0;font-size:12.5px">单个文件上限 50MB（GitHub 接口限制）。国内网络访问 GitHub 可能较慢，必要时开代理。</p>
+    <button class="primary" id="connectBtn">进入互传</button>
+    <button class="ghost" id="advancedBtn" hidden>更换密钥</button>
+
+    <div id="sealBox" hidden>
+      <p class="sub" style="margin:16px 0 8px"><b>最后一步：</b>把下面这串代码复制发给 Muse，他放进网页后，iPhone 和其他设备就都只输验证密码了。这串是加密过的，不是你的密钥本身，可以放心发。</p>
+      <textarea id="sealCode" rows="4" readonly style="width:100%;box-sizing:border-box"></textarea>
+      <button class="primary" id="copySealBtn">复制这串代码</button>
+      <button class="ghost" id="sealDoneBtn">进入互传</button>
+    </div>
+    <p class="sub" style="margin:14px 0 0;font-size:12.5px">单个文件上限 50MB。国内网络访问 GitHub 可能较慢，必要时开代理。</p>
   </div>
 </div>
 
@@ -288,14 +274,14 @@
   <div class="card">
     <div class="logo">🔒</div>
     <h2>已锁定</h2>
-    <p class="sub">输入加密口令解锁这台设备。解锁后会重新记住，下次打开不用再输。</p>
+    <p class="sub">输入验证密码解锁。解锁后会记住，下次打开直接进。</p>
     <div class="form-error" id="lockError" hidden></div>
     <div class="field">
-      <label for="lockPass">加密口令</label>
-      <input id="lockPass" type="password" autocomplete="current-password" placeholder="加密口令">
+      <label for="lockPass">验证密码</label>
+      <input id="lockPass" type="password" autocomplete="current-password" placeholder="验证密码">
     </div>
     <button class="primary" id="unlockBtn">解锁</button>
-    <button class="ghost" id="lockChangeBtn">更换仓库 / Token 设置</button>
+    <button class="ghost" id="lockChangeBtn">重新验证进入</button>
   </div>
 </div>
 
@@ -313,8 +299,8 @@
       <input id="renameInput" placeholder="例如 办公室电脑">
     </div>
     <button class="ghost" id="renameBtn">保存设备名</button>
-    <button class="ghost" id="lockNowBtn">立即锁定（下次打开要输口令）</button>
-    <button class="ghost" id="changeSettingsBtn">更换仓库 / Token / 口令</button>
+    <button class="ghost" id="lockNowBtn">立即锁定（下次打开要输验证密码）</button>
+    <button class="ghost" id="changeSettingsBtn">更换密钥 / 验证密码</button>
     <button class="ghost danger" id="clearLocalBtn">清除本机全部设置并退出</button>
 
     <p class="note">说明：Token 和加密密钥只存在这台设备的浏览器里。删除消息会删掉仓库里的当前文件，但 Git 历史里仍保留着当时的<b>密文</b>（没有口令解不开）。Token 到期后，在 GitHub 重新生成一个，再用上面的「更换设置」填入即可，历史内容不受影响。</p>
@@ -340,6 +326,10 @@ const MAX_FILE = 50 * 1024 * 1024;          // 50MB，GitHub Contents API 限制
 const POLL_MS = 3000;
 const MAGIC = 'vambo-transfer-ok-v1';
 const CONFIG_PATH = 'transfer/config.json';
+const PRESET_OWNER = 'wqddfwf';
+const PRESET_REPO = 'transfer-data';
+/* 私人密钥经验证密码加密后的密文（不是密钥本身）。为空表示还没完成第一次绑定。 */
+const SEALED_TOKEN = '';
 const MSG_DIR = 'transfer/messages';
 const BLOB_DIR = 'transfer/blobs';
 
@@ -408,10 +398,10 @@ function b64ToBytes(b64) {
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 /* ---------------- 加密（WebCrypto） ---------------- */
-async function deriveKey(passphrase, saltBytes) {
+async function deriveKey(passphrase, saltBytes, iterations) {
   const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: saltBytes, iterations: 210000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: saltBytes, iterations: iterations || 210000, hash: 'SHA-256' },
     base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
 }
 async function exportKeyB64(key) {
@@ -440,6 +430,28 @@ async function encryptBytes(buf) {
 }
 async function decryptBytes(bytes) {
   return crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12) }, state.key, bytes.subarray(12));
+}
+
+/* 用验证密码加密/解密私人密钥：密文可公开放在网页里，没有密码解不开 */
+async function sealToken(token, passphrase) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveKey(passphrase, salt, 600000);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(token));
+  return bytesToB64(enc.encode(JSON.stringify({
+    v: 1, salt: bytesToB64(salt), iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(ct)),
+  })));
+}
+async function unsealToken(passphrase) {
+  try {
+    const payload = JSON.parse(dec.decode(b64ToBytes(SEALED_TOKEN)));
+    const key = await deriveKey(passphrase, b64ToBytes(payload.salt), 600000);
+    const pt = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: b64ToBytes(payload.iv) }, key, b64ToBytes(payload.data));
+    return dec.decode(pt);
+  } catch (_) {
+    throw new Error('验证密码不对，请确认大小写和空格。');
+  }
 }
 
 /* ---------------- GitHub API ---------------- */
@@ -566,7 +578,7 @@ async function verifyPassphrase(passphrase, config) {
     return key;
   } catch (_) {
     state.key = saved;
-    throw new Error('加密口令不对：请确认和第一台设备设置的口令完全一致（注意大小写和空格）。');
+    throw new Error('验证密码不对，请确认大小写和空格。');
   }
 }
 function showScreen(name) {
@@ -580,46 +592,39 @@ function setStatus(kind, text) {
 }
 
 async function handleConnect() {
-  const owner = $('fOwner').value.trim();
-  const repo = $('fRepo').value.trim();
-  const token = $('fToken').value.trim();
   const pass = $('fPass').value;
-  const device = $('fDevice').value.trim() || detectDevice();
+  let token = $('fToken').value.trim();
+  const manualToken = !!token;
   const errBox = $('setupError');
   errBox.hidden = true;
   const fail = m => { errBox.textContent = m; errBox.hidden = false; };
 
-  if (!owner || !repo) return fail('请填写 GitHub 用户名和私有数据仓库名。');
-  if (!token) return fail('请填写 Token。没有的话，按上面准备工作第 2 步创建一个。');
-  if (pass.length < 8) return fail('加密口令至少 8 位，建议用一句自己记得住的话。');
+  if (!pass) return fail('请输入验证密码。');
+  if (!token && !SEALED_TOKEN) return fail('第一次使用，请把私人密钥粘贴进来，只填这一次。');
+  if (manualToken && pass.length < 10) return fail('验证密码至少 10 位，建议用一句自己记得住的话。');
 
   const btn = $('connectBtn');
-  btn.disabled = true; btn.textContent = '正在连接…';
+  btn.disabled = true; btn.textContent = '正在验证…';
   try {
+    if (!token) token = await unsealToken(pass);
     const prev = loadSettings();
     state.settings = {
-      owner, repo, token, device, branch: 'main',
+      owner: PRESET_OWNER, repo: PRESET_REPO, token,
+      device: (prev && prev.device) || detectDevice(), branch: 'main',
       deviceId: (prev && prev.deviceId) || newId(),
     };
-    /* 校验仓库并拿到默认分支 */
     let repoInfo;
     try {
       const resp = await fetch(
-        'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo),
+        'https://api.github.com/repos/' + PRESET_OWNER + '/' + PRESET_REPO,
         { headers: authHeaders() });
       if (!resp.ok) throw new ApiError(resp.status, '', resp.headers);
       repoInfo = await resp.json();
     } catch (e) { throw new Error(friendlyError(e)); }
     state.settings.branch = repoInfo.default_branch || 'main';
-    if (!repoInfo.private) {
-      const ok = confirm('注意：这个仓库是公开的！\n\n内容虽然加密了，但密文会被所有人看到。强烈建议改用私有仓库。\n\n仍要继续用这个公开仓库吗？');
-      if (!ok) { btn.disabled = false; btn.textContent = '连接并开始使用'; return; }
-    }
 
     let config = await fetchConfig();
     if (!config) {
-      const ok = confirm('这个仓库里还没有加密配置，将用你刚填的口令新建。\n\n如果是第二台设备，说明仓库或口令可能填错了（正常应能读到第一台建好的配置），请先取消检查。\n\n确定新建吗？');
-      if (!ok) { btn.disabled = false; btn.textContent = '连接并开始使用'; return; }
       const salt = crypto.getRandomValues(new Uint8Array(16));
       state.key = await deriveKey(pass, salt);
       const verifier = await encryptJSON({ magic: MAGIC });
@@ -628,7 +633,7 @@ async function handleConnect() {
         await putFile(CONFIG_PATH, enc.encode(JSON.stringify(config)), 'transfer init');
       } catch (e) {
         if (e instanceof ApiError && (e.status === 409 || e.status === 422)) {
-          config = await fetchConfig();               // 另一台刚建好，改为验证
+          config = await fetchConfig();
           state.key = await verifyPassphrase(pass, config);
         } else throw e;
       }
@@ -638,12 +643,22 @@ async function handleConnect() {
 
     saveSettings();
     localStorage.setItem(LS_KEY, await exportKeyB64(state.key));
-    enterApp();
-    toast('设置完成，以后打开自动解锁');
+    $('fToken').value = ''; $('fPass').value = '';
+    if (manualToken) {
+      /* 第一次绑定：生成加密代码，交给 Muse 放进网页，之后只输验证密码 */
+      $('sealCode').value = await sealToken(token, pass);
+      $('sealBox').hidden = false;
+      btn.hidden = true;
+      $('advancedBtn').hidden = true;
+      toast('验证成功');
+    } else {
+      enterApp();
+      toast('已进入，以后打开直接进');
+    }
   } catch (e) {
     fail(friendlyError(e));
   } finally {
-    btn.disabled = false; btn.textContent = '连接并开始使用';
+    btn.disabled = false; btn.textContent = '进入互传';
   }
 }
 
@@ -651,7 +666,7 @@ async function handleUnlock() {
   const pass = $('lockPass').value;
   const errBox = $('lockError');
   errBox.hidden = true;
-  if (!pass) { errBox.textContent = '请输入加密口令。'; errBox.hidden = false; return; }
+  if (!pass) { errBox.textContent = '请输入验证密码。'; errBox.hidden = false; return; }
   const btn = $('unlockBtn');
   btn.disabled = true; btn.textContent = '解锁中…';
   try {
@@ -1061,6 +1076,19 @@ async function pasteAndSend() {
 /* ---------------- 事件绑定 ---------------- */
 function bindEvents() {
   $('connectBtn').onclick = handleConnect;
+  $('fPass').addEventListener('keydown', e => { if (e.key === 'Enter') handleConnect(); });
+  $('advancedBtn').onclick = () => {
+    $('tokenWrap').hidden = false;
+    $('advancedBtn').hidden = true;
+    $('passHint').hidden = false;
+    toast('粘贴新密钥并输验证密码，完成后把新代码发给 Muse 更新');
+  };
+  $('copySealBtn').onclick = async () => {
+    $('sealCode').select();
+    try { await navigator.clipboard.writeText($('sealCode').value); toast('已复制，发给 Muse 就行'); }
+    catch (_) { document.execCommand('copy'); toast('已复制，发给 Muse 就行'); }
+  };
+  $('sealDoneBtn').onclick = () => enterApp();
   $('unlockBtn').onclick = handleUnlock;
   $('lockPass').addEventListener('keydown', e => { if (e.key === 'Enter') handleUnlock(); });
   $('lockChangeBtn').onclick = () => { prefillSetup(); showScreen('setup'); };
@@ -1190,13 +1218,18 @@ function bindEvents() {
 }
 
 function prefillSetup(blank) {
-  const s = blank ? null : (state.settings || loadSettings());
-  $('fOwner').value = s ? s.owner : '';
-  $('fRepo').value = s ? s.repo : '';
   $('fToken').value = '';
   $('fPass').value = '';
-  $('fDevice').value = s ? s.device : detectDevice();
   $('setupError').hidden = true;
+  $('sealBox').hidden = true;
+  $('connectBtn').hidden = false;
+  /* 已绑定密钥：只显示验证密码一个框；未绑定：第一次多显示密钥框 */
+  $('tokenWrap').hidden = !!SEALED_TOKEN;
+  $('advancedBtn').hidden = !SEALED_TOKEN;
+  $('passHint').hidden = !!SEALED_TOKEN;
+  $('setupSub').textContent = SEALED_TOKEN
+    ? '输入验证密码就能进入，Windows 和 iPhone 之间传文字、图片、文件。没有密码的人进不来、也看不懂内容。'
+    : '第一次使用：粘贴私人密钥并定一个验证密码，只做这一次。之后所有设备都只输验证密码。';
 }
 
 /* ---------------- 启动 ---------------- */
